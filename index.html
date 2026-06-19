@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة المرتبات</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+
+        :root {
+            --bg: #0f1923;
+            --surface: #162030;
+            --surface2: #1e2d40;
+            --border: #243447;
+            --accent: #00b4d8;
+            --accent2: #0077b6;
+            --green: #06d6a0;
+            --red: #ef476f;
+            --yellow: #ffd166;
+            --text: #e0e8f0;
+            --text-muted: #7a93a8;
+            --radius: 12px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Cairo', 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* ── LOADING SCREEN ── */
+        #loadingScreen {
+            position: fixed; inset: 0;
+            background: var(--bg);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 20px; z-index: 9000;
+        }
+        .spinner {
+            width: 48px; height: 48px;
+            border: 4px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { color: var(--text-muted); font-size: 14px; }
+
+        /* ── LOGIN ── */
+        #loginPage {
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(ellipse at 60% 40%, #0d2b40 0%, #0f1923 70%);
+        }
+        .login-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 48px 40px;
+            width: 380px; max-width: 95vw;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+        }
+        .login-logo {
+            width: 64px; height: 64px;
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 24px; font-size: 28px;
+        }
+        .login-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+        .login-card p  { color: var(--text-muted); font-size: 14px; margin-bottom: 32px; }
+
+        .field { margin-bottom: 16px; text-align: right; }
+        .field label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+        .field input {
+            width: 100%; padding: 12px 16px;
+            background: var(--surface2); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text);
+            font-family: 'Cairo', sans-serif; font-size: 15px;
+            outline: none; transition: border-color 0.2s;
+        }
+        .field input:focus { border-color: var(--accent); }
+
+        .btn-primary {
+            width: 100%; padding: 14px;
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            color: white; border: none; border-radius: 10px;
+            font-family: 'Cairo', sans-serif; font-size: 16px; font-weight: 700;
+            cursor: pointer; transition: opacity 0.2s, transform 0.1s; margin-top: 8px;
+        }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        .error-msg { color: var(--red); font-size: 13px; margin-top: 12px; min-height: 20px; }
+
+        /* ── TOP BAR ── */
+        .topbar {
+            background: var(--surface); border-bottom: 1px solid var(--border);
+            padding: 0 28px; height: 64px;
+            display: flex; align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .topbar-brand { font-weight: 700; font-size: 17px; }
+        .topbar-brand span {
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .topbar-right { display: flex; align-items: center; gap: 16px; }
+        .user-badge {
+            background: var(--surface2); border: 1px solid var(--border);
+            border-radius: 8px; padding: 6px 14px; font-size: 13px; color: var(--text-muted);
+        }
+        .sync-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 6px var(--green);
+            display: inline-block; margin-left: 6px;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+        .btn-logout {
+            background: rgba(239,71,111,0.15); border: 1px solid rgba(239,71,111,0.4);
+            color: var(--red); padding: 8px 16px; border-radius: 8px;
+            font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 600;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .btn-logout:hover { background: rgba(239,71,111,0.25); }
+
+        /* ── PAGE BODY ── */
+        .page-body { padding: 28px; max-width: 1400px; margin: 0 auto; }
+        .page-title { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+        .page-subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; }
+
+        /* ── STATS ── */
+        .stats-row {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px; margin-bottom: 28px;
+        }
+        .stat-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 20px;
+        }
+        .stat-label { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; }
+        .stat-value { font-size: 26px; font-weight: 900; color: var(--accent); }
+        .stat-sub   { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+        /* ── CSV BAR ── */
+        .csv-bar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+        .btn-csv {
+            display: flex; align-items: center; gap: 7px;
+            padding: 10px 18px; border-radius: 9px;
+            font-family: 'Cairo', sans-serif; font-size: 13px; font-weight: 700;
+            cursor: pointer; border: none; transition: all 0.2s; white-space: nowrap;
+        }
+        .btn-export  { background: rgba(6,214,160,0.15);  border: 1px solid rgba(6,214,160,0.35);  color: var(--green); }
+        .btn-export:hover  { background: rgba(6,214,160,0.28);  transform: translateY(-1px); }
+        .btn-import  { background: rgba(0,180,216,0.15);  border: 1px solid rgba(0,180,216,0.35);  color: var(--accent); }
+        .btn-import:hover  { background: rgba(0,180,216,0.28);  transform: translateY(-1px); }
+        .btn-template{ background: rgba(255,209,102,0.12); border: 1px solid rgba(255,209,102,0.3); color: var(--yellow); }
+        .btn-template:hover{ background: rgba(255,209,102,0.22); transform: translateY(-1px); }
+        .csv-hint { font-size: 12px; color: var(--text-muted); margin-right: auto; }
+
+        /* ── SEARCH ── */
+        .search-row { display: flex; gap: 12px; margin-bottom: 20px; }
+        .search-input {
+            flex: 1; padding: 10px 16px;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text);
+            font-family: 'Cairo', sans-serif; font-size: 14px;
+            outline: none; transition: border-color 0.2s;
+        }
+        .search-input:focus { border-color: var(--accent); }
+        .search-input::placeholder { color: var(--text-muted); }
+
+        /* ── TABLE ── */
+        .table-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); overflow: hidden;
+        }
+        .table-header {
+            padding: 18px 20px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .table-header h3 { font-size: 15px; font-weight: 700; }
+        .table-hint {
+            font-size: 12px; color: var(--accent);
+            background: rgba(0,180,216,0.1); border: 1px solid rgba(0,180,216,0.25);
+            border-radius: 6px; padding: 5px 12px;
+        }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        thead tr { background: var(--surface2); border-bottom: 2px solid var(--border); }
+        th {
+            padding: 12px 10px; text-align: center; font-weight: 700;
+            color: var(--text-muted); font-size: 12px; white-space: nowrap;
+        }
+        td { padding: 10px; text-align: center; border-bottom: 1px solid var(--border); color: var(--text); }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover { background: rgba(255,255,255,0.02); }
+        td[contenteditable="true"] { cursor: text; outline: none; transition: background 0.15s; border-radius: 4px; }
+        td[contenteditable="true"]:hover  { background: rgba(0,180,216,0.08); }
+        td[contenteditable="true"]:focus  { background: rgba(0,180,216,0.15); outline: 1px solid var(--accent); outline-offset: -1px; }
+        .badge-id   { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 11px; color: var(--text-muted); font-weight: 700; }
+        .badge-dept { background: rgba(0,180,216,0.1); border: 1px solid rgba(0,180,216,0.2); border-radius: 6px; padding: 3px 10px; font-size: 11px; color: var(--accent); }
+        .net-salary { font-weight: 900; font-size: 14px; color: var(--green); }
+
+        /* ── EMPLOYEE PROFILE ── */
+        .profile-header {
+            background: linear-gradient(135deg, var(--surface), var(--surface2));
+            border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 28px; margin-bottom: 24px;
+            display: flex; align-items: center; gap: 20px;
+        }
+        .profile-avatar {
+            width: 72px; height: 72px;
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            font-size: 28px; flex-shrink: 0;
+        }
+        .profile-info h2 { font-size: 22px; font-weight: 900; margin-bottom: 4px; }
+        .profile-info p  { color: var(--text-muted); font-size: 14px; }
+
+        .rates-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 14px; margin-bottom: 24px; }
+        .rate-card  { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; text-align: center; }
+        .rate-label { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; }
+        .rate-val   { font-size: 20px; font-weight: 900; color: var(--accent); }
+        .rate-unit  { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+        .deductions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 14px; margin-bottom: 24px; }
+        .deduct-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; border-right: 4px solid; }
+        .deduct-card.minus { border-right-color: var(--red); }
+        .deduct-card.plus  { border-right-color: var(--green); }
+        .deduct-label { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; font-weight: 600; }
+        .deduct-val   { font-size: 20px; font-weight: 900; }
+        .deduct-card.minus .deduct-val { color: var(--red); }
+        .deduct-card.plus  .deduct-val { color: var(--green); }
+
+        .net-card {
+            background: linear-gradient(135deg, rgba(6,214,160,0.1), rgba(0,180,216,0.1));
+            border: 1px solid rgba(6,214,160,0.3); border-radius: var(--radius);
+            padding: 28px; text-align: center;
+        }
+        .net-label  { font-size: 14px; color: var(--text-muted); margin-bottom: 10px; font-weight: 600; }
+        .net-amount { font-size: 42px; font-weight: 900; color: var(--green); }
+        .net-unit   { font-size: 16px; color: var(--text-muted); margin-top: 6px; }
+
+        /* ── TOAST ── */
+        #toast {
+            position: fixed; bottom: 28px; left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--surface2); border: 1px solid var(--border);
+            border-radius: 10px; padding: 12px 24px;
+            font-size: 14px; font-weight: 600; color: var(--text);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            transition: transform 0.3s ease; z-index: 9999; white-space: nowrap;
+        }
+        #toast.show    { transform: translateX(-50%) translateY(0); }
+        #toast.success { border-color: rgba(6,214,160,0.5);  color: var(--green); }
+        #toast.error   { border-color: rgba(239,71,111,0.5); color: var(--red); }
+
+        .hidden { display: none !important; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+
+<!-- ══ LOADING ══ -->
+<div id="loadingScreen">
+    <div class="spinner"></div>
+    <div class="loading-text">جاري الاتصال بقاعدة البيانات…</div>
+</div>
+
+<!-- ══ LOGIN ══ -->
+<div id="loginPage" class="hidden">
+    <div class="login-card">
+        <div class="login-logo">💼</div>
+        <h1>نظام إدارة المرتبات</h1>
+        <p>سجّل دخولك للمتابعة</p>
+        <div class="field">
+            <label>اسم المستخدم</label>
+            <input type="text" id="loginUser" placeholder="أدخل اسم المستخدم" autocomplete="username">
+        </div>
+        <div class="field">
+            <label>كلمة المرور</label>
+            <input type="password" id="loginPass" placeholder="أدخل كلمة المرور" autocomplete="current-password">
+        </div>
+        <button class="btn-primary" id="loginBtn" onclick="handleLogin()">تسجيل الدخول</button>
+        <div class="error-msg" id="loginError"></div>
+    </div>
+</div>
+
+<!-- ══ ADMIN ══ -->
+<div id="adminPage" class="hidden">
+    <div class="topbar">
+        <div class="topbar-brand">
+            <span>💼 نظام المرتبات</span>
+            <span class="sync-dot" title="متصل بقاعدة البيانات"></span>
+        </div>
+        <div class="topbar-right">
+            <div class="user-badge">👤 مسؤول النظام</div>
+            <button class="btn-logout" onclick="logout()">تسجيل الخروج</button>
+        </div>
+    </div>
+    <div class="page-body">
+        <div class="page-title">لوحة تحكم المسؤول</div>
+        <div class="page-subtitle">البيانات محفوظة على السحابة — أي تعديل يظهر فوراً على جميع الأجهزة</div>
+
+        <div class="stats-row" id="adminStats"></div>
+
+        <div class="csv-bar">
+            <button class="btn-csv btn-export"   onclick="exportCSV()">⬇️ تصدير CSV</button>
+            <button class="btn-csv btn-import"   onclick="document.getElementById('csvFileInput').click()">⬆️ استيراد CSV</button>
+            <button class="btn-csv btn-template" onclick="downloadTemplate()">📄 قالب فارغ</button>
+            <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="importCSV(event)">
+            <span class="csv-hint">💡 صدّر ← عدّل في Excel ← استورد</span>
+        </div>
+
+        <div class="search-row">
+            <input type="text" class="search-input" id="searchInput"
+                   placeholder="🔍 ابحث بالاسم أو الإدارة أو الكود…" oninput="filterTable()">
+        </div>
+
+        <div class="table-card">
+            <div class="table-header">
+                <h3>قائمة الموظفين</h3>
+                <div class="table-hint">✏️ انقر على الخلية لتعديلها</div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>كود</th><th>المستخدم</th><th>الاسم</th><th>كلمة المرور</th>
+                            <th>الإدارة</th><th>المرتب الأساسي</th><th>أيام الغياب</th>
+                            <th>دقائق التأخير</th><th>ساعات الإضافي</th>
+                            <th>مكافأة</th><th>خصومات</th><th>صافي المرتب</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ══ EMPLOYEE ══ -->
+<div id="empPage" class="hidden">
+    <div class="topbar">
+        <div class="topbar-brand">
+            <span>💼 نظام المرتبات</span>
+            <span class="sync-dot"></span>
+        </div>
+        <div class="topbar-right">
+            <div class="user-badge" id="empBadge">موظف</div>
+            <button class="btn-logout" onclick="logout()">تسجيل الخروج</button>
+        </div>
+    </div>
+    <div class="page-body">
+        <div class="profile-header">
+            <div class="profile-avatar">👤</div>
+            <div class="profile-info">
+                <h2 id="empName">—</h2>
+                <p  id="empDept">—</p>
+            </div>
+        </div>
+        <div class="rates-grid">
+            <div class="rate-card"><div class="rate-label">المرتب الشهري الأساسي</div><div class="rate-val" id="empBase">—</div><div class="rate-unit">جنيه مصري</div></div>
+            <div class="rate-card"><div class="rate-label">الأجر الأسبوعي</div><div class="rate-val" id="empWeek">—</div><div class="rate-unit">جنيه مصري</div></div>
+            <div class="rate-card"><div class="rate-label">الأجر اليومي</div><div class="rate-val" id="empDay">—</div><div class="rate-unit">جنيه مصري</div></div>
+            <div class="rate-card"><div class="rate-label">أجر الساعة</div><div class="rate-val" id="empHour">—</div><div class="rate-unit">جنيه مصري</div></div>
+        </div>
+        <div class="page-title" style="margin-bottom:16px;font-size:17px;">تفاصيل الشهر الحالي</div>
+        <div class="deductions-grid">
+            <div class="deduct-card minus"><div class="deduct-label">خصم الغياب</div><div class="deduct-val" id="empAbsDeduct">—</div><div class="rate-unit">جنيه مصري</div></div>
+            <div class="deduct-card minus"><div class="deduct-label">خصم التأخيرات</div><div class="deduct-val" id="empDelayDeduct">—</div><div class="rate-unit">جنيه مصري</div></div>
+            <div class="deduct-card plus"><div class="deduct-label">أجر العمل الإضافي</div><div class="deduct-val" id="empOvertimeEarn">—</div><div class="rate-unit">جنيه مصري</div></div>
+            <div class="deduct-card plus"><div class="deduct-label">المكافآت</div><div class="deduct-val" id="empBonus">—</div><div class="rate-unit">جنيه مصري</div></div>
+            <div class="deduct-card minus"><div class="deduct-label">استقطاعات أخرى</div><div class="deduct-val" id="empManualDeduct">—</div><div class="rate-unit">جنيه مصري</div></div>
+        </div>
+        <div class="net-card">
+            <div class="net-label">💰 صافي المرتب للقبض</div>
+            <div class="net-amount" id="empNet">—</div>
+            <div class="net-unit">جنيه مصري</div>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ══ FIREBASE SDK ══ -->
+<script type="module">
+"use strict";
+
+/* ── Firebase ── */
+import { initializeApp }                          from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, getDocs,
+         doc, setDoc, writeBatch, onSnapshot }   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey:            "AIzaSyAAR_MCos7QbotUCXMMZlkQD3mTu0yy9fE",
+    authDomain:        "alemanhr-c97ef.firebaseapp.com",
+    projectId:         "alemanhr-c97ef",
+    storageBucket:     "alemanhr-c97ef.firebasestorage.app",
+    messagingSenderId: "581009157199",
+    appId:             "1:581009157199:web:2b7e9fc90c4af6473b8e3a",
+    measurementId:     "G-WL8BFNQXK8"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+const EMP_COL = "employees";
+
+/* ── Constants ── */
+const ADMIN_USER  = "admin";
+const ADMIN_PASS  = "admin123";
+const DEPARTMENTS = ["الموارد البشرية","الحسابات","تكنولوجيا المعلومات","المبيعات","الخدمات اللوجستية"];
+const SESSION_KEY = "payroll_session_v3";
+
+/* ── In-memory cache ── */
+let employees = [];   // always in sync with Firestore via onSnapshot
+
+/* ════════════════════════════════════════
+   FIRESTORE HELPERS
+════════════════════════════════════════ */
+
+/* Build default 100 employees and upload once */
+async function seedIfEmpty() {
+    const snap = await getDocs(collection(db, EMP_COL));
+    if (!snap.empty) return;
+
+    showToast("⏳ جاري تهيئة البيانات لأول مرة…", "");
+    const batch = writeBatch(db);
+    for (let i = 1; i <= 100; i++) {
+        const emp = {
+            id: i,
+            username: "user" + i,
+            password: "pass" + i,
+            name: "موظف رقم " + i,
+            department: DEPARTMENTS[Math.floor(Math.random() * DEPARTMENTS.length)],
+            monthlySalary: 6000 + Math.floor(Math.random() * 10) * 500,
+            absentDays: 0, delayMinutes: 0, overtimeHours: 0,
+            manualBonus: 0, manualDeductions: 0
+        };
+        batch.set(doc(db, EMP_COL, String(i)), emp);
+    }
+    await batch.commit();
+}
+
+/* Save a single employee back to Firestore */
+async function saveEmployee(emp) {
+    await setDoc(doc(db, EMP_COL, String(emp.id)), emp);
+}
+
+/* Save many employees (used by CSV import) */
+async function saveAllEmployees(list) {
+    const CHUNK = 400; // Firestore batch limit = 500
+    for (let i = 0; i < list.length; i += CHUNK) {
+        const batch = writeBatch(db);
+        list.slice(i, i + CHUNK).forEach(emp => {
+            batch.set(doc(db, EMP_COL, String(emp.id)), emp);
+        });
+        await batch.commit();
+    }
+}
+
+/* Live listener — keeps `employees` array up to date on ALL clients */
+function startLiveSync() {
+    onSnapshot(collection(db, EMP_COL), snap => {
+        employees = snap.docs
+            .map(d => d.data())
+            .sort((a, b) => a.id - b.id);
+
+        const session = getSession();
+        if (!session) return;
+
+        if (session.role === "admin") {
+            renderAdmin();
+        } else if (session.role === "employee") {
+            const emp = employees.find(e => e.id === session.empId);
+            if (emp) renderEmployee(emp);
+        }
+    });
+}
+
+/* ════════════════════════════════════════
+   SESSION
+════════════════════════════════════════ */
+function getSession() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { return null; } }
+function setSession(obj) { sessionStorage.setItem(SESSION_KEY, JSON.stringify(obj)); }
+function clearSession() { sessionStorage.removeItem(SESSION_KEY); }
+
+/* ════════════════════════════════════════
+   SALARY CALC
+════════════════════════════════════════ */
+function calcSalary(emp) {
+    const daily    = emp.monthlySalary / 30;
+    const weekly   = daily * 6;
+    const hourly   = daily / 8;
+    const minuteR  = hourly / 60;
+    const absDeduct    = emp.absentDays    * daily;
+    const delayDeduct  = emp.delayMinutes  * minuteR;
+    const overtime     = emp.overtimeHours * hourly * 1.5;
+    const bonus        = Number(emp.manualBonus)      || 0;
+    const deductions   = Number(emp.manualDeductions) || 0;
+    const net = emp.monthlySalary + overtime + bonus - absDeduct - delayDeduct - deductions;
+    return { daily, weekly, hourly, absDeduct, delayDeduct, overtime, bonus, deductions, net };
+}
+
+/* ════════════════════════════════════════
+   UI HELPERS
+════════════════════════════════════════ */
+function showPage(id) {
+    ["loadingScreen","loginPage","adminPage","empPage"].forEach(p => {
+        document.getElementById(p).classList.add("hidden");
+    });
+    document.getElementById(id).classList.remove("hidden");
+}
+
+function showToast(msg, type) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.className   = "show " + (type || "");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.className = ""; }, 3500);
+}
+
+function fmt(n) { return Number(n).toFixed(2); }
+
+/* ════════════════════════════════════════
+   LOGIN
+════════════════════════════════════════ */
+window.handleLogin = async function() {
+    const user  = document.getElementById("loginUser").value.trim();
+    const pass  = document.getElementById("loginPass").value.trim();
+    const errEl = document.getElementById("loginError");
+    const btn   = document.getElementById("loginBtn");
+    errEl.textContent = "";
+
+    if (!user || !pass) { errEl.textContent = "يرجى إدخال اسم المستخدم وكلمة المرور."; return; }
+
+    btn.disabled = true;
+    btn.textContent = "جاري التحقق…";
+
+    if (user === ADMIN_USER && pass === ADMIN_PASS) {
+        setSession({ role: "admin" });
+        showPage("adminPage");
+        renderAdmin();
+        btn.disabled = false; btn.textContent = "تسجيل الدخول";
+        return;
+    }
+
+    const emp = employees.find(e => e.username === user && e.password === pass);
+    if (emp) {
+        setSession({ role: "employee", empId: emp.id });
+        showPage("empPage");
+        renderEmployee(emp);
+    } else {
+        errEl.textContent = "اسم المستخدم أو كلمة المرور غير صحيحة!";
+    }
+    btn.disabled = false; btn.textContent = "تسجيل الدخول";
+};
+
+document.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !document.getElementById("loginPage").classList.contains("hidden"))
+        window.handleLogin();
+});
+
+window.logout = function() {
+    clearSession();
+    document.getElementById("loginUser").value = "";
+    document.getElementById("loginPass").value = "";
+    document.getElementById("loginError").textContent = "";
+    showPage("loginPage");
+};
+
+/* ════════════════════════════════════════
+   ADMIN RENDER
+════════════════════════════════════════ */
+function renderAdmin() {
+    const totalNet  = employees.reduce((s, e) => s + calcSalary(e).net, 0);
+    const avgSalary = employees.length ? totalNet / employees.length : 0;
+    const depts     = new Set(employees.map(e => e.department)).size;
+
+    document.getElementById("adminStats").innerHTML = `
+        <div class="stat-card"><div class="stat-label">إجمالي الموظفين</div><div class="stat-value">${employees.length}</div><div class="stat-sub">موظف نشط</div></div>
+        <div class="stat-card"><div class="stat-label">إجمالي المرتبات</div><div class="stat-value">${Math.round(totalNet/1000)}K</div><div class="stat-sub">جنيه مصري هذا الشهر</div></div>
+        <div class="stat-card"><div class="stat-label">متوسط الراتب</div><div class="stat-value">${Math.round(avgSalary)}</div><div class="stat-sub">جنيه مصري</div></div>
+        <div class="stat-card"><div class="stat-label">الإدارات</div><div class="stat-value">${depts}</div><div class="stat-sub">إدارة</div></div>
+    `;
+
+    const q = document.getElementById("searchInput")?.value.trim().toLowerCase() || "";
+    const list = q ? employees.filter(e =>
+        e.name.toLowerCase().includes(q) ||
+        e.department.toLowerCase().includes(q) ||
+        String(e.id).includes(q) ||
+        e.username.toLowerCase().includes(q)
+    ) : employees;
+
+    renderTable(list);
+}
+
+function renderTable(list) {
+    const tbody = document.getElementById("adminTableBody");
+    tbody.innerHTML = "";
+
+    list.forEach(emp => {
+        const r  = calcSalary(emp);
+        const tr = document.createElement("tr");
+
+        tr.innerHTML =
+            `<td><span class="badge-id">${emp.id}</span></td>` +
+            `<td style="color:var(--accent);font-weight:700;">${emp.username}</td>` +
+            `<td contenteditable="true" data-field="name"              data-id="${emp.id}">${emp.name}</td>` +
+            `<td contenteditable="true" data-field="password"          data-id="${emp.id}">${emp.password}</td>` +
+            `<td contenteditable="true" data-field="department"        data-id="${emp.id}"><span class="badge-dept">${emp.department}</span></td>` +
+            `<td contenteditable="true" data-field="monthlySalary"     data-id="${emp.id}" data-num="1">${emp.monthlySalary}</td>` +
+            `<td contenteditable="true" data-field="absentDays"        data-id="${emp.id}" data-num="1">${emp.absentDays}</td>` +
+            `<td contenteditable="true" data-field="delayMinutes"      data-id="${emp.id}" data-num="1">${emp.delayMinutes}</td>` +
+            `<td contenteditable="true" data-field="overtimeHours"     data-id="${emp.id}" data-num="1">${emp.overtimeHours}</td>` +
+            `<td contenteditable="true" data-field="manualBonus"       data-id="${emp.id}" data-num="1" style="color:var(--green);">${emp.manualBonus}</td>` +
+            `<td contenteditable="true" data-field="manualDeductions"  data-id="${emp.id}" data-num="1" style="color:var(--red);">${emp.manualDeductions}</td>` +
+            `<td><span class="net-salary">${fmt(r.net)} ج.م</span></td>`;
+
+        tbody.appendChild(tr);
+    });
+
+    /* Attach save-on-blur to each editable cell */
+    tbody.querySelectorAll("td[contenteditable]").forEach(td => {
+        td.addEventListener("blur", async () => {
+            const id    = parseInt(td.dataset.id);
+            const field = td.dataset.field;
+            const isNum = td.dataset.num === "1";
+
+            let val = td.innerText.trim();
+            if (field === "department") val = val.replace(/\n/g, "").trim();
+            if (isNum) val = parseFloat(val.replace(/[^0-9.]/g, "")) || 0;
+
+            const emp = employees.find(e => e.id === id);
+            if (!emp) return;
+
+            emp[field] = val;
+            try {
+                await saveEmployee(emp);
+                showToast("✅ تم الحفظ في قاعدة البيانات", "success");
+            } catch(err) {
+                showToast("❌ فشل الحفظ: " + err.message, "error");
+            }
+        });
+    });
+}
+
+window.filterTable = function() { renderAdmin(); };
+
+/* ════════════════════════════════════════
+   EMPLOYEE RENDER
+════════════════════════════════════════ */
+function renderEmployee(emp) {
+    const r = calcSalary(emp);
+    document.getElementById("empName").textContent         = emp.name;
+    document.getElementById("empDept").textContent         = "📂 " + emp.department;
+    document.getElementById("empBadge").textContent        = "👤 " + emp.name;
+    document.getElementById("empBase").textContent         = fmt(emp.monthlySalary);
+    document.getElementById("empWeek").textContent         = fmt(r.weekly);
+    document.getElementById("empDay").textContent          = fmt(r.daily);
+    document.getElementById("empHour").textContent         = fmt(r.hourly);
+    document.getElementById("empAbsDeduct").textContent    = fmt(r.absDeduct);
+    document.getElementById("empDelayDeduct").textContent  = fmt(r.delayDeduct);
+    document.getElementById("empOvertimeEarn").textContent = fmt(r.overtime);
+    document.getElementById("empBonus").textContent        = fmt(r.bonus);
+    document.getElementById("empManualDeduct").textContent = fmt(r.deductions);
+    document.getElementById("empNet").textContent          = fmt(r.net);
+}
+
+/* ════════════════════════════════════════
+   CSV
+════════════════════════════════════════ */
+const CSV_KEYS = ["id","username","password","name","department",
+                  "monthlySalary","absentDays","delayMinutes","overtimeHours","manualBonus","manualDeductions"];
+const CSV_AR   = ["الكود","اسم_المستخدم","كلمة_المرور","الاسم","الإدارة",
+                  "المرتب_الأساسي","أيام_الغياب","دقائق_التأخير","ساعات_الإضافي","المكافأة","الخصومات"];
+
+window.exportCSV = function() {
+    const rows = [CSV_AR.join(",")];
+    employees.forEach(emp => {
+        const row = CSV_KEYS.map(k => {
+            let v = String(emp[k] ?? "");
+            if (v.includes(",") || /[\u0600-\u06FF]/.test(v)) v = `"${v.replace(/"/g,'""')}"`;
+            return v;
+        });
+        rows.push(row.join(","));
+    });
+    triggerDownload("\uFEFF" + rows.join("\r\n"), "employees_" + today() + ".csv");
+    showToast("✅ تم تصدير " + employees.length + " موظف", "success");
+};
+
+window.downloadTemplate = function() {
+    triggerDownload("\uFEFF" + CSV_AR.join(",") + "\r\n", "employees_template.csv");
+    showToast("📄 تم تحميل القالب", "success");
+};
+
+window.importCSV = function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async e => {
+        try {
+            let text = e.target.result;
+            if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+            const lines = text.split(/\r?\n/).filter(l => l.trim());
+            if (lines.length < 2) { showToast("❌ الملف فارغ", "error"); return; }
+
+            const header = parseCSVLine(lines[0]);
+            const colMap = {};
+            header.forEach((h, i) => {
+                const ai = CSV_AR.indexOf(h.trim());
+                const ei = CSV_KEYS.indexOf(h.trim());
+                if (ai !== -1) colMap[CSV_KEYS[ai]] = i;
+                if (ei !== -1) colMap[CSV_KEYS[ei]] = i;
+            });
+            if (colMap["id"] === undefined) { showToast("❌ لم يُعثر على عمود الكود", "error"); return; }
+
+            const empMap = {};
+            employees.forEach(e => { empMap[e.id] = { ...e }; });
+            let updated = 0, added = 0, errors = 0;
+
+            lines.slice(1).forEach(line => {
+                if (!line.trim()) return;
+                try {
+                    const cols = parseCSVLine(line);
+                    const id   = parseInt(cols[colMap["id"]]);
+                    if (isNaN(id)) { errors++; return; }
+                    const emp  = empMap[id] || { id };
+                    const NUM  = ["monthlySalary","absentDays","delayMinutes","overtimeHours","manualBonus","manualDeductions"];
+                    CSV_KEYS.forEach(k => {
+                        if (colMap[k] === undefined) return;
+                        const raw = (cols[colMap[k]] || "").trim();
+                        emp[k] = NUM.includes(k) ? (parseFloat(raw) || 0) : raw;
+                    });
+                    if (empMap[id]) updated++; else { added++; empMap[id] = emp; }
+                } catch { errors++; }
+            });
+
+            const finalList = Object.values(empMap).sort((a,b) => a.id - b.id);
+            showToast("⏳ جاري الرفع إلى قاعدة البيانات…", "");
+            await saveAllEmployees(finalList);
+
+            let msg = `✅ تم: ${updated} محدَّث`;
+            if (added)  msg += ` · ${added} جديد`;
+            if (errors) msg += ` · ${errors} خطأ`;
+            showToast(msg, "success");
+        } catch(err) {
+            showToast("❌ خطأ: " + err.message, "error");
+        }
+        event.target.value = "";
+    };
+    reader.readAsText(file, "UTF-8");
+};
+
+function parseCSVLine(line) {
+    const res = []; let cur = "", inQ = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+        else if (ch === "," && !inQ) { res.push(cur); cur = ""; }
+        else cur += ch;
+    }
+    res.push(cur); return res;
+}
+
+function triggerDownload(content, filename) {
+    const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+    const url  = URL.createObjectURL(blob);
+    const a    = Object.assign(document.createElement("a"), { href: url, download: filename });
+    a.click(); URL.revokeObjectURL(url);
+}
+
+function today() { return new Date().toISOString().slice(0,10); }
+
+/* ════════════════════════════════════════
+   BOOT
+════════════════════════════════════════ */
+(async () => {
+    try {
+        await seedIfEmpty();      // upload default data if Firestore is empty
+        startLiveSync();          // subscribe to real-time updates
+
+        /* Wait for first snapshot before showing UI */
+        await new Promise(resolve => {
+            const unsub = onSnapshot(collection(db, EMP_COL), snap => {
+                employees = snap.docs.map(d => d.data()).sort((a,b) => a.id - b.id);
+                unsub();
+                resolve();
+            });
+        });
+
+        /* Restore session (survives page refresh, not new tab) */
+        const session = getSession();
+        if (session?.role === "admin") {
+            showPage("adminPage"); renderAdmin();
+        } else if (session?.role === "employee") {
+            const emp = employees.find(e => e.id === session.empId);
+            if (emp) { showPage("empPage"); renderEmployee(emp); }
+            else     { clearSession(); showPage("loginPage"); }
+        } else {
+            showPage("loginPage");
+        }
+
+    } catch(err) {
+        document.querySelector(".loading-text").textContent = "❌ تعذّر الاتصال: " + err.message;
+    }
+})();
+</script>
+</body>
+</html>
